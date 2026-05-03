@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>윷놀이 게임</title>
+<style>
+  body { font-family: Arial; text-align: center; background: #f5f5f5; }
+  .board { margin: 20px auto; width: 300px; display: grid; grid-template-columns: repeat(5, 60px); gap: 5px; }
+  .cell { width: 60px; height: 60px; background: white; border: 1px solid #333; display: flex; align-items: center; justify-content: center; }
+  button { padding: 10px 20px; font-size: 16px; }
+</style>
+</head>
+<body>
+<h1>🎲 윷놀이 게임 (간단 버전)</h1>
+<p id="status">플레이어 1 차례</p>
+<button onclick="throwYut()">윷 던지기</button>
+<p id="result"></p>
+
+<div class="board" id="board"></div>
+
+<script>
+const board = document.getElementById("board");
+const status = document.getElementById("status");
+const resultText = document.getElementById("result");
+
+let positions = [0, 0];
+let turn = 0;
+
+// 보드 생성
+for (let i = 0; i < 20; i++) {
+  const cell = document.createElement("div");
+  cell.className = "cell";
+  cell.id = "cell-" + i;
+  board.appendChild(cell);
+}
+
+function render() {
+  document.querySelectorAll('.cell').forEach(cell => cell.innerText = "");
+  positions.forEach((pos, i) => {
+    const cell = document.getElementById("cell-" + pos);
+    cell.innerText += `P${i+1}`;
+  });
+}
+
+function throwYut() {
+  const outcomes = [1,2,3,4,5]; // 도,개,걸,윷,모
+  const names = ["도","개","걸","윷","모"];
+
+  let roll = Math.floor(Math.random() * 5);
+  let move = outcomes[roll];
+
+  resultText.innerText = names[roll] + "! (" + move + "칸 이동)";
+
+  positions[turn] += move;
+
+  if (positions[turn] >= 19) {
+    alert(`플레이어 ${turn+1} 승리!`);
+    positions = [0,0];
+  }
+
+  render();
+
+  // 윷/모는 한번 더
+  if (move < 4) {
+    turn = (turn + 1) % 2;
+  }
+
+  status.innerText = `플레이어 ${turn+1} 차례`;
+}
+
+render();
+</script>
+</body>
+</html>

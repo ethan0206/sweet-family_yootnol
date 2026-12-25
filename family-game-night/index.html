@@ -5,7 +5,7 @@
 </style></head><body><main>
 <header class="hero"><div class="eyebrow">FAMILY GAME LOUNGE</div><h1>우리 가족 게임 라운지</h1><p>5명이 함께 보는 게임 안내와 점수판</p></header>
 <section class="panel"><div class="heading"><h2>가족 설정</h2><span class="tag">5명</span></div>
-<details id="settings"><summary>이름과 팀 설정</summary><div class="grid settings" id="names"></div><div class="row"><label>점수판 방식 <select id="mode"><option value="solo">개인전</option><option value="team">팀전 · 2 대 3</option></select></label></div><div class="grid settings" id="teams"></div><div class="row"><button id="save">설정 저장</button></div></details>
+<details id="settings"><summary>이름과 팀 설정</summary><div class="grid settings" id="names"></div><div class="row"><label>점수판 방식 <select id="mode"><option value="solo">개인전</option><option value="team">팀전 · 2 대 2 + 깍두기</option></select></label></div><p class="muted">팀전은 게임별로 자동 배정됩니다.</p><div class="row"><button class="ghost" id="shuffle">팀 순서 다시 섞기</button></div><div id="teams"></div><div class="row"><button id="save">설정 저장</button></div></details>
 <p id="family" class="muted"></p></section>
 <section class="panel"><div class="heading"><h2>게임 안내</h2><small>게임을 골라주세요</small></div><div id="cards" class="cards"></div></section>
 <section class="panel" id="guide"></section>
@@ -17,22 +17,28 @@ const $=id=>document.getElementById(id);
 const games=[['🎲','윷놀이','점수 기록'],['🌸','민화투','규칙 안내'],['🧱','젠가','차례 도우미'],['🔢','루미큐브','자유 진행'],['🏆','가족 퀴즈쇼','5점 순위전']];
 let state={names:['가족 1','가족 2','가족 3','가족 4','가족 5'],teams:[0,0,1,1,1],mode:'solo',scores:[0,0,0,0,0],teamScores:[0,0],game:0,jTurn:0,qi:0,revealed:false,awarded:[],qs:[0,0,0,0,0],rank:[],round:1};
 try{let saved=JSON.parse(localStorage.getItem('family-lounge-v2'));if(saved)state={...state,...saved}}catch(e){}
+if(!state.order)state.order=[0,1,2,3,4];
+if(!state.teamRounds)state.teamRounds=[ [...state.teamScores,0].slice(0,3),[0,0,0],[0,0,0],[0,0,0],[0,0,0] ];
+if(!state.soloRounds)state.soloRounds=[[...state.scores],...Array.from({length:4},()=>[0,0,0,0,0])];
 function save(){try{localStorage.setItem('family-lounge-v2',JSON.stringify(state))}catch(e){}}
 function el(tag,txt,cls){let e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e}
 function button(p,t,f,cls='secondary',disabled=false){let b=el('button',t,cls);b.disabled=disabled;b.onclick=f;p.append(b);return b}
 function para(p,t,cls='muted'){p.append(el('p',t,cls))}
 function row(p){let e=el('div',undefined,'row');p.append(e);return e}
 function changed(){save();render()}
-function settings(){let n=$('names'),t=$('teams');n.replaceChildren();t.replaceChildren();state.names.forEach((v,i)=>{let l=el('label','이름 '+(i+1)),inp=el('input');inp.value=v;inp.maxLength=16;l.append(inp);n.append(l);let a=el('label',v),s=el('select');['A팀','B팀'].forEach((z,j)=>{let o=el('option',z);o.value=j;s.append(o)});s.value=state.teams[i];a.append(s);t.append(a)});$('mode').value=state.mode}
-$('save').onclick=()=>{let teams=[...$('teams').querySelectorAll('select')].map(e=>+e.value),mode=$('mode').value;if(mode==='team'&&![2,3].includes(teams.filter(x=>x===0).length)){alert('팀은 2명과 3명으로 나눠 주세요.');return}state.names=[...$('names').querySelectorAll('input')].map((e,i)=>e.value.trim()||'가족 '+(i+1));state.teams=teams;state.mode=mode;$('settings').open=false;settings();changed()};
+function assignment(g){let a=state.order;return [[a[(g+1)%5],a[(g+4)%5]],[a[(g+2)%5],a[(g+3)%5]],[a[g]]]}
+function teamNames(g){return assignment(g).map(a=>a.map(i=>state.names[i]).join(', '))}
+function settings(){let n=$('names'),t=$('teams');n.replaceChildren();t.replaceChildren();state.names.forEach((v,i)=>{let l=el('label','이름 '+(i+1)),inp=el('input');inp.value=v;inp.maxLength=16;l.append(inp);n.append(l)});$('mode').value=state.mode;games.forEach((game,g)=>{let a=teamNames(g);let box=el('div',undefined,'notice');box.append(el('strong',game[1]),el('p','A팀 · '+a[0]),el('p','B팀 · '+a[1]),el('p','깍두기 · '+a[2]));t.append(box)})}
+$('save').onclick=()=>{state.names=[...$('names').querySelectorAll('input')].map((e,i)=>e.value.trim()||'가족 '+(i+1));state.mode=$('mode').value;$('settings').open=false;settings();changed()};
+$('shuffle').onclick=()=>{if(!confirm('팀을 다시 섞으면 게임별 팀 점수가 초기화됩니다. 계속할까요?'))return;let a=[0,1,2,3,4];for(let i=4;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}state.order=a;state.teamRounds=Array.from({length:5},()=>[0,0,0]);settings();changed()};
 function render(){let g=state.game;$('family').textContent=state.names.join(' · ');$('cards').replaceChildren();games.forEach(([icon,name,sub],i)=>{let b=button($('cards'),'',()=>{state.game=i;changed()},'card'+(g===i?' active':''));b.append(el('span',icon,'emoji'),el('b',name),el('small',sub))});guide();scores();$('manual').hidden=g===4;$('quiz').hidden=g!==4;if(g===4)quiz()}
-function guide(){let p=$('guide'),g=state.game;p.replaceChildren(el('h2',games[g][0]+' '+games[g][1]));if(g===0){para(p,'윷판과 윷은 직접 사용하고, 이 화면에는 경기 점수만 기록합니다.');para(p,'한 판이 끝나면 승자에게 정한 점수를 더하세요. 개인전과 팀전을 설정에서 바꿀 수 있습니다.','notice')}
+function guide(){let p=$('guide'),g=state.game;p.replaceChildren(el('h2',games[g][0]+' '+games[g][1]));if(state.mode==='team'){let a=teamNames(g);para(p,'A팀 · '+a[0]+' / B팀 · '+a[1]+' / 깍두기 · '+a[2],'notice');para(p,'깍두기는 함께할 팀을 정하고 점수는 별도로 기록하세요. 퀴즈 순위는 개인별로 집계합니다.');}if(g===0){para(p,'윷판과 윷은 직접 사용하고, 이 화면에는 경기 점수만 기록합니다.');para(p,'한 판이 끝나면 승자에게 정한 점수를 더하세요. 개인전과 팀전을 설정에서 바꿀 수 있습니다. 팀전에서는 깍두기가 게임마다 바뀝니다.','notice')}
 if(g===1){para(p,'민화투는 같은 달의 패를 맞춰 가져오는 놀이입니다. 지역과 가족 규칙에 따라 점수 계산이 달라집니다.');let list=el('ol',undefined,'rules');['시작 전에 사용할 패, 참가 인원, 점수 계산법을 정합니다. 보통 2~3명이 한 판을 진행합니다.','패를 섞어 손패와 바닥패를 나누고 나머지는 뒤집어 더미로 둡니다. 5명이면 번갈아 참여하거나 가족끼리 팀을 정하세요.','차례에 손패 한 장을 냅니다. 같은 달의 바닥패가 있으면 짝을 맞춰 가져옵니다.','더미에서 한 장을 뒤집어 같은 달의 패와 맞춥니다. 맞는 패가 없으면 바닥에 둡니다.','손패가 끝나면 모은 패를 확인하고 합의한 방식으로 점수를 셉니다. 경기 점수판에 결과를 입력하세요.'].forEach(x=>list.append(el('li',x)));p.append(list);para(p,'현금이나 내기 없이 가족 점수로만 진행하세요.','notice')}
 if(g===2){para(p,'실물 젠가를 준비하세요. 차례에 블록 하나를 빼서 꼭대기에 올립니다. 탑을 무너뜨린 사람이 탈락합니다.');let q=row(p);button(q,'현재 차례: '+state.names[state.jTurn],()=>{state.jTurn=(state.jTurn+1)%5;changed()},'');button(q,'첫 차례 무작위',()=>{state.jTurn=Math.floor(Math.random()*5);changed()});para(p,'현재 차례 버튼을 누르면 다음 사람으로 넘어갑니다.','notice')}
 if(g===3){para(p,'루미큐브는 가족끼리 보유한 세트로 자유롭게 진행하세요.');para(p,'같은 색의 연속 숫자 3개 이상 또는 같은 숫자의 서로 다른 색 3~4개를 조합합니다. 점수는 경기 후 직접 기록할 수 있습니다.','notice')}
 if(g===4){para(p,'문제를 읽고 정답을 공개한 뒤, 맞힌 사람을 정답 순서대로 눌러 주세요. 한 문제에 한 사람당 1점입니다. 5점에 도달한 순서가 최종 순위입니다.','notice')}}
-function scores(){let p=$('manualScores'),team=state.mode==='team';p.replaceChildren();$('modeTag').textContent=team?'팀전':'개인전';let arr=team?state.teamScores:state.scores;arr.forEach((v,i)=>{let r=el('div',undefined,'scoreline'),name=team?('AB'[i]+'팀 · '+state.names.filter((_,j)=>state.teams[j]===i).join(', ')):state.names[i];r.append(el('strong',name));let c=row(r);button(c,'−',()=>{arr[i]=Math.max(0,arr[i]-1);changed()},'secondary');c.append(el('span',v,'number'));button(c,'+',()=>{arr[i]++;changed()},'');p.append(r)})}
-$('reset').onclick=()=>{if(confirm('경기 점수를 모두 0으로 바꿀까요?')){state.scores=[0,0,0,0,0];state.teamScores=[0,0];changed()}};
+function scores(){let p=$('manualScores'),team=state.mode==='team';p.replaceChildren();$('modeTag').textContent=team?'팀전':'개인전';let arr=team?state.teamRounds[state.game]:state.soloRounds[state.game];arr.forEach((v,i)=>{let r=el('div',undefined,'scoreline'),name=team?(['A팀','B팀','깍두기'][i]+' · '+teamNames(state.game)[i]):state.names[i];r.append(el('strong',name));let c=row(r);button(c,'−',()=>{arr[i]=Math.max(0,arr[i]-1);changed()},'secondary');c.append(el('span',v,'number'));button(c,'+',()=>{arr[i]++;changed()},'');p.append(r)})}
+$('reset').onclick=()=>{if(confirm('경기 점수를 모두 0으로 바꿀까요?')){state.teamRounds[state.game]=[0,0,0];state.soloRounds[state.game]=[0,0,0,0,0];changed()}};
 const questions=[
 ['대한민국의 수도는?',['서울','부산','대전'],0],
 ['태양계에서 가장 큰 행성은?',['지구','목성','화성'],1],

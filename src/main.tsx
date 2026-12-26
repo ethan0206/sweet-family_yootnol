@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createGame, playMove, throwYut, rollName, type Game} from './game';
 import './style.css';
@@ -15,6 +15,10 @@ function App(){
  const [count,setCount]=useState(2);
  const [setup,setSetup]=useState(!game);
  const [result,setResult]=useState<number|null>(null);
+ const [throwing,setThrowing]=useState(false);
+ const [nak,setNak]=useState(false);
+ const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current)},[]);
  function update(g:Game){setGame(g);try{localStorage.setItem('yut-family-v1',JSON.stringify(g))}catch{}}
  function start(){
   const n=names.map((x,i)=>x.trim()||'가족 '+(i+1));
@@ -22,11 +26,18 @@ function App(){
   update(createGame(sides,count));setSetup(false);setResult(null);
  }
  function roll(){
-  if(!game||game.roll!==null||game.winner!==null)return;
-  let n=throwYut();let valid=game.sides[game.turn].pieces.some(p=>!p.done&&(n!==-1||p.path.length>1));
+  if(!game||throwing||game.roll!==null||game.winner!==null)return;
+  setThrowing(true);setResult(null);setNak(false);
+  const isNak=Math.random()<0.06;
+  const n=throwYut();
+  timer.current=setTimeout(()=>{
+  setThrowing(false);
+  if(isNak){setNak(true);update({...game,turn:(game.turn+1)%game.sides.length,roll:null,extra:false,message:'낙! 윷이 판 밖으로 나가 차례가 넘어갑니다.'});return}
+  let valid=game.sides[game.turn].pieces.some(p=>!p.done&&(n!==-1||p.path.length>1));
   setResult(n);
   if(!valid){update({...game,turn:(game.turn+1)%game.sides.length,roll:null,extra:false,message:rollName(n)+' · 이동할 말이 없어 다음 차례로 넘어갑니다.'});return}
   update({...game,roll:n,extra:n>=4,message:rollName(n)+'! 이동할 말을 고르세요.'});
+  },1200);
  }
  return <main>
   <header><div><div className="eyebrow">FAMILY BOARD CLUB</div><h1>가족 윷놀이</h1></div><a href="/lounge.html">게임 라운지 ↗</a></header>
@@ -46,13 +57,16 @@ function App(){
    </section>
    <section className="panel"><div className="sectionHead"><h2>{game.winner!==null?'경기 종료':'현재 차례'}</h2><span className="pill" style={{background:game.sides[game.turn].color,color:'white'}}>{game.sides[game.turn].name}</span></div>
     <p className="message">{game.winner!==null?game.sides[game.winner].name+' 승리!':game.message}</p>
-    {result!==null&&<div className="sticks">{Array.from({length:4},(_,i)=><span key={i} style={{transform:'rotate('+([-12,8,-7,13][i])+'deg)'}}/>)}<b>{rollName(result)}</b></div>}
-    {game.winner===null&&(game.roll===null?<button className="primary" onClick={roll}>윷 던지기</button>:<div className="moves">{game.sides[game.turn].pieces.map((p,i)=><button key={i} disabled={p.done||(game.roll===-1&&p.path.length<2)} onClick={()=>update(playMove(game,i))}>말 {i+1} · {p.done?'도착':p.path.length?'이동 중':'대기'}</button>)}</div>)}
+    {(throwing||result!==null||nak)&&<div className={'throwStage '+(throwing?'tossing':nak?'landedNak':'landed')} aria-live="polite">
+      <div className="throwMat">{Array.from({length:4},(_,i)=><span className={'yutStick stick'+i+((result!==null && (result===5?false:result===-1?i===0:i<result))?' flat':'')} key={i}><i/></span>)}</div>
+      <b>{throwing?'윷을 던지는 중…':nak?'낙!':result!==null?rollName(result):''}</b>
+    </div>}
+    {game.winner===null&&(game.roll===null?<button className="primary" disabled={throwing} onClick={roll}>{throwing?'던지는 중…':'윷 던지기'}</button>:<div className="moves">{game.sides[game.turn].pieces.map((p,i)=><button key={i} disabled={p.done||(game.roll===-1&&p.path.length<2)} onClick={()=>{setResult(null);setNak(false);update(playMove(game,i))}}>말 {i+1} · {p.done?'도착':p.path.length?'이동 중':'대기'}</button>)}</div>)}
    </section>
    <section className="panel"><h2>말 현황</h2>{game.sides.map((s,i)=><div className="side" key={i}><strong><i style={{background:s.color}}/>{s.name}</strong><span>{s.pieces.filter(p=>p.done).length} / {s.pieces.length} 도착</span></div>)}</section>
-   <button className="secondary" onClick={()=>{if(confirm('새 경기 설정으로 돌아갈까요? 시작하면 현재 경기가 교체됩니다.'))setSetup(true)}}>새 경기 설정</button>
+   <button className="secondary" disabled={throwing} onClick={()=>{if(confirm('새 경기 설정으로 돌아갈까요? 시작하면 현재 경기가 교체됩니다.'))setSetup(true)}}>새 경기 설정</button>
   </>}
-  <details className="panel"><summary>윷놀이 규칙</summary><p>도 1칸, 개 2칸, 걸 3칸, 윷 4칸, 모 5칸을 이동합니다. 빽도는 지나온 길로 1칸 돌아갑니다. 윷이나 모가 나오거나 상대 말을 잡으면 한 번 더 던집니다. 같은 편 말이 만나면 업어서 함께 이동합니다. 모서리에서 출발할 때 지름길을 이용하며 모든 말을 먼저 도착시키면 승리합니다.</p></details>
+  <details className="panel"><summary>윷놀이 규칙</summary><p>도 1칸, 개 2칸, 걸 3칸, 윷 4칸, 모 5칸을 이동합니다. 빽도는 지나온 길로 1칸 돌아갑니다. 윷이나 모가 나오거나 상대 말을 잡으면 한 번 더 던집니다. 같은 편 말이 만나면 업어서 함께 이동합니다. 모서리에서 출발할 때 지름길을 이용하며 모든 말을 먼저 도착시키면 승리합니다. 이 게임에서는 약 6% 확률로 낙이 발생하며, 낙이면 다음 사람에게 차례가 넘어갑니다.</p></details>
  </main>
 }
 createRoot(document.getElementById('root')!).render(<App/>);

@@ -1,6 +1,6 @@
 export type Piece = { path: number[]; done: boolean };
 export type Side = { name: string; color: string; pieces: Piece[] };
-export type Game = { sides: Side[]; turn: number; roll: number | null; extra: boolean; message: string; winner: number | null };
+export type Game = { sides: Side[]; turn: number; roll: number | null; extra: boolean; message: string; winner: number | null; referee?: string };
 export const colors = ['#bf493d','#2778aa','#398255','#9962b5','#b37920'];
 // Outer track 0–19, diagonal corners 20–24. Center is 22.
 export const branches: Record<number, number> = {5:20,10:23,15:24};

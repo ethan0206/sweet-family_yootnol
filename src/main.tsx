@@ -49,8 +49,8 @@ function App(){
   <header><div><div className="eyebrow">FAMILY BOARD CLUB</div><h1>가족 윷놀이</h1></div><a href="/lounge.html">게임 라운지 ↗</a></header>
   {setup?<section className="panel"><h2>새 경기 설정</h2><p>가족 이름과 경기 방식을 골라주세요.</p>
    {mode==='individual'&&<div className="fields">{names.map((n,i)=><label key={i}>가족 {i+1}<input maxLength={12} value={n} onChange={e=>setNames(names.map((v,j)=>i===j?e.target.value:v))}/></label>)}</div>}
-   <label>경기 방식<select value={mode} onChange={e=>setMode(e.target.value)}><option value="individual">5명 개인전</option><option value="team">2 대 2 + 깍두기</option></select></label>
-   {mode==='team'&&<div className="message">라운지 윷놀이 배정<br/>A팀 · {loungeTeams().a.join(', ')}<br/>B팀 · {loungeTeams().b.join(', ')}<br/>심판 · {loungeTeams().ref}<br/><a href="/lounge.html">라운지에서 이름·팀 설정</a></div>}
+   <label>경기 방식<select value={mode} onChange={e=>setMode(e.target.value)}><option value="individual">5명 개인전</option><option value="team">2 대 2 + 깍두기(심판)</option></select></label>
+   {mode==='team'&&<div className="message">라운지 윷놀이 배정<br/>A팀 · {loungeTeams().a.join(', ')}<br/>B팀 · {loungeTeams().b.join(', ')}<br/>깍두기(심판) · {loungeTeams().ref}<br/><a href="/lounge.html">라운지에서 이름·팀 설정</a></div>}
    <label>각 편의 말 수<select value={count} onChange={e=>setCount(+e.target.value)}>{[2,3,4].map(n=><option key={n} value={n}>{n}개</option>)}</select></label>
    <button className="primary" onClick={start}>경기 시작</button>{game&&<button onClick={()=>setSetup(false)}>기존 경기로</button>}
   </section>:game&&<>
@@ -70,7 +70,7 @@ function App(){
     {game.winner===null&&(game.roll===null?<button className="primary" disabled={throwing} onClick={roll}>{throwing?'던지는 중…':'윷 던지기'}</button>:<div className="moves">{game.sides[game.turn].pieces.map((p,i)=><button key={i} disabled={p.done||(game.roll===-1&&p.path.length<2)} onClick={()=>{setResult(null);setNak(false);update(playMove(game,i))}}>말 {i+1} · {p.done?'도착':p.path.length?'이동 중':'대기'}</button>)}</div>)}
    </section>
    <section className="panel"><h2>말 현황</h2>{game.sides.map((s,i)=><div className="side" key={i}><strong><i style={{background:s.color}}/>{s.name}</strong><span>{s.pieces.filter(p=>p.done).length} / {s.pieces.length} 도착</span></div>)}</section>
-   {game.referee&&<p className="hint">심판 · {game.referee}</p>}
+   {game.referee&&<p className="hint">깍두기(심판) · {game.referee}</p>}
    <button className="secondary" disabled={throwing} onClick={()=>{if(confirm('새 경기 설정으로 돌아갈까요? 시작하면 현재 경기가 교체됩니다.'))setSetup(true)}}>새 경기 설정</button>
   </>}
   <details className="panel"><summary>윷놀이 규칙</summary><p>도 1칸, 개 2칸, 걸 3칸, 윷 4칸, 모 5칸을 이동합니다. 빽도는 지나온 길로 1칸 돌아갑니다. 윷이나 모가 나오거나 상대 말을 잡으면 한 번 더 던집니다. 같은 편 말이 만나면 업어서 함께 이동합니다. 모서리에서 출발할 때 지름길을 이용하며 모든 말을 먼저 도착시키면 승리합니다. 이 게임에서는 약 6% 확률로 낙이 발생하며, 낙이면 다음 사람에게 차례가 넘어갑니다.</p></details>
